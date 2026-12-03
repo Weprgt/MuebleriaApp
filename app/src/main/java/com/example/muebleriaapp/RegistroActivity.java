@@ -11,6 +11,8 @@ import com.google.android.material.textfield.TextInputEditText;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import com.google.firebase.auth.FirebaseAuth;
+
 public class RegistroActivity extends AppCompatActivity {
 
     private TextInputEditText edtUsuario;
@@ -19,8 +21,6 @@ public class RegistroActivity extends AppCompatActivity {
     private MaterialButton btnRegistrar;
     private MaterialButton btnVolverLogin;
 
-    private ArticuloDbHelper dbHelper;
-
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
 
@@ -28,8 +28,6 @@ public class RegistroActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_registro);
-
-        dbHelper = new ArticuloDbHelper(this);
 
         edtUsuario =
                 findViewById(R.id.edtUsuarioRegistro);
@@ -56,108 +54,45 @@ public class RegistroActivity extends AppCompatActivity {
     }
 
     private void registrarUsuario() {
-        String usuario =
-                obtenerTexto(edtUsuario).trim();
+        String correo = obtenerTexto(edtUsuario).trim();
+        String contrasena = obtenerTexto(edtContrasena);
+        String confirmacion = obtenerTexto(edtConfirmarContrasena);
 
-        String contrasena =
-                obtenerTexto(edtContrasena);
-
-        String confirmacion =
-                obtenerTexto(edtConfirmarContrasena);
-
-        if (usuario.isEmpty()) {
-            edtUsuario.setError("Ingresa un usuario");
-            edtUsuario.requestFocus();
-            return;
-        }
-
-        if (usuario.length() < 3
-                || usuario.length() > 30) {
-            edtUsuario.setError(
-                    "El usuario debe tener entre 3 y 30 caracteres"
-            );
-            edtUsuario.requestFocus();
-            return;
-        }
-
-        if (!usuario.matches("[A-Za-z0-9._-]+")) {
-            edtUsuario.setError(
-                    "Usa solamente letras, números, punto, guion o guion bajo"
-            );
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(correo).matches()) {
+            edtUsuario.setError("Ingresa un correo electrónico válido");
             edtUsuario.requestFocus();
             return;
         }
 
         if (contrasena.length() < 8) {
-            edtContrasena.setError(
-                    "La contraseña debe tener al menos 8 caracteres"
-            );
-            edtContrasena.requestFocus();
+            edtContrasena.setError("La contraseña debe tener al menos 8 caracteres");
             return;
         }
 
         if (!contrasena.equals(confirmacion)) {
-            edtConfirmarContrasena.setError(
-                    "Las contraseñas no coinciden"
-            );
-            edtConfirmarContrasena.requestFocus();
+            edtConfirmarContrasena.setError("Las contraseñas no coinciden");
             return;
         }
 
         btnRegistrar.setEnabled(false);
 
-        executor.execute(() -> {
-            boolean usuarioExistente;
-            boolean registrado = false;
+        FirebaseAuth auth = FirebaseAuth.getInstance();
+        auth.createUserWithEmailAndPassword(correo, contrasena)
+                .addOnCompleteListener(this, tarea -> {
+                    btnRegistrar.setEnabled(true);
 
-            try {
-                usuarioExistente =
-                        dbHelper.existeUsuario(usuario);
+                    if (!tarea.isSuccessful()) {
+                        Toast.makeText(this, "No se pudo crear la cuenta",
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
 
-                if (!usuarioExistente) {
-                    registrado =
-                            dbHelper.registrarUsuario(
-                                    usuario,
-                                    contrasena
-                            );
-                }
-
-            } catch (Exception e) {
-                usuarioExistente = false;
-            }
-
-            boolean resultadoRegistro = registrado;
-            boolean resultadoExistente = usuarioExistente;
-
-            runOnUiThread(() -> {
-                btnRegistrar.setEnabled(true);
-
-                if (resultadoExistente) {
-                    edtUsuario.setError(
-                            "Este usuario ya está registrado"
-                    );
-                    edtUsuario.requestFocus();
-                    return;
-                }
-
-                if (!resultadoRegistro) {
-                    Toast.makeText(
-                            this,
-                            "No se pudo registrar la cuenta",
-                            Toast.LENGTH_SHORT
-                    ).show();
-                    return;
-                }
-
-                Toast.makeText(
-                        this,
-                        "Cuenta registrada correctamente",
-                        Toast.LENGTH_SHORT
-                ).show();
-
-                finish();
-            });
-        });
+                    // Firebase abre sesión al registrar. Volvemos al login para probarlo aparte.
+                    auth.signOut();
+                    Toast.makeText(this, "Cuenta creada correctamente",
+                            Toast.LENGTH_SHORT).show();
+                    finish();
+                });
     }
 
     private String obtenerTexto(
@@ -170,9 +105,4 @@ public class RegistroActivity extends AppCompatActivity {
         return campo.getText().toString();
     }
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        executor.shutdown();
-    }
 }

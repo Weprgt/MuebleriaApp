@@ -2,6 +2,8 @@ package com.example.muebleriaapp;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public final class SesionUsuario {
 
@@ -35,23 +37,15 @@ public final class SesionUsuario {
     }
 
     public static boolean estaIniciada(Context context) {
-        return context.getSharedPreferences(
-                PREFERENCIAS,
-                Context.MODE_PRIVATE
-        ).getBoolean(CLAVE_INICIADA, false);
+        return FirebaseAuth.getInstance().getCurrentUser() != null;
     }
 
     public static String obtenerUsuario(Context context) {
-        return context.getSharedPreferences(
-                PREFERENCIAS,
-                Context.MODE_PRIVATE
-        ).getString(CLAVE_USUARIO, "");
+        FirebaseUser usuario = FirebaseAuth.getInstance().getCurrentUser();
+        return usuario == null ? "" : usuario.getEmail();
     }
 
     public static void cerrar(Context context) {
-        context.getSharedPreferences(
-                PREFERENCIAS,
-                Context.MODE_PRIVATE
-        ).edit().clear().apply();
+        FirebaseAuth.getInstance().signOut();
     }
 }

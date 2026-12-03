@@ -6,6 +6,8 @@ import android.database.sqlite.SQLiteOpenHelper;
 import android.content.ContentValues;
 import android.database.Cursor;
 import java.util.ArrayList;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public class ArticuloDbHelper extends SQLiteOpenHelper {
     // Definir las constantes para la base de datos.
@@ -23,6 +25,7 @@ public class ArticuloDbHelper extends SQLiteOpenHelper {
     public static final String COLUMNA_USUARIO = "usuario";
     public static final String COLUMNA_PASSWORD_HASH = "password_hash";
     public static final String COLUMNA_PASSWORD_SALT = "password_salt";
+    private static final String COLUMNA_PROPIETARIO_UID = "propietario_uid";
 
     private static final String SQL_CREAR_TABLA_ARTICULOS =
             "CREATE TABLE " + TABLA_ARTICULOS + " (" +
@@ -31,7 +34,8 @@ public class ArticuloDbHelper extends SQLiteOpenHelper {
                     COLUMNA_PRECIO + " TEXT NOT NULL, " +
                     COLUMNA_DESCRIPCION + " TEXT NOT NULL, " +
                     COLUMNA_CATEGORIA + " TEXT NOT NULL, " +
-                    COLUMNA_FOTO_URI + " TEXT NOT NULL DEFAULT ''" +
+                    COLUMNA_FOTO_URI + " TEXT NOT NULL DEFAULT '', " +
+                    COLUMNA_PROPIETARIO_UID + " TEXT" +
                     ")";
 
     private static final String SQL_CREAR_TABLA_USUARIOS =
@@ -47,7 +51,7 @@ public class ArticuloDbHelper extends SQLiteOpenHelper {
                     ")";
 
     private static final String NOMBRE_BASE_DATOS = "muebleria.db";
-    private static final int VERSION_BASE_DATOS = 2;
+    private static final int VERSION_BASE_DATOS = 3;
 
     public ArticuloDbHelper(Context context) {
         super(
@@ -62,6 +66,7 @@ public class ArticuloDbHelper extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
 
         ContentValues valores = new ContentValues();
+        valores.put(COLUMNA_PROPIETARIO_UID, obtenerUidActual());
         valores.put(COLUMNA_NOMBRE, articulo.getNombre());
         valores.put(COLUMNA_PRECIO, articulo.getPrecio());
         valores.put(COLUMNA_DESCRIPCION, articulo.getDescripcion());
@@ -97,7 +102,8 @@ public class ArticuloDbHelper extends SQLiteOpenHelper {
         try (Cursor cursor = db.query(
                 TABLA_ARTICULOS,
                 columnas,
-                null,
+                COLUMNA_PROPIETARIO_UID + " = ?",
+                new String[]{obtenerUidActual()},
                 null,
                 null,
                 null,
@@ -147,8 +153,8 @@ public class ArticuloDbHelper extends SQLiteOpenHelper {
         return db.update(
                 TABLA_ARTICULOS,
                 valores,
-                COLUMNA_ID + " = ?",
-                new String[]{String.valueOf(articulo.getId())}
+                COLUMNA_ID + " = ? AND " + COLUMNA_PROPIETARIO_UID + " = ?",
+                new String[]{String.valueOf(articulo.getId()), obtenerUidActual()}
         );
     }
 
@@ -161,8 +167,8 @@ public class ArticuloDbHelper extends SQLiteOpenHelper {
 
         return db.delete(
                 TABLA_ARTICULOS,
-                COLUMNA_ID + " = ?",
-                new String[]{String.valueOf(articulo.getId())}
+                COLUMNA_ID + " = ? AND " + COLUMNA_PROPIETARIO_UID + " = ?",
+                new String[]{String.valueOf(articulo.getId()), obtenerUidActual()}
         );
     }
 
@@ -272,6 +278,14 @@ public class ArticuloDbHelper extends SQLiteOpenHelper {
         }
     }
 
+    private String obtenerUidActual() {
+        FirebaseUser usuario = FirebaseAuth.getInstance().getCurrentUser();
+        if (usuario == null) {
+            throw new IllegalStateException("Se requiere iniciar sesión");
+        }
+        return usuario.getUid();
+    }
+
 
     @Override
     public void onCreate(SQLiteDatabase db) {
@@ -287,6 +301,10 @@ public class ArticuloDbHelper extends SQLiteOpenHelper {
     ) {
         if (versionAnterior < 2) {
             db.execSQL(SQL_CREAR_TABLA_USUARIOS);
+        }
+        if (versionAnterior < 3) {
+            db.execSQL("ALTER TABLE " + TABLA_ARTICULOS
+                    + " ADD COLUMN " + COLUMNA_PROPIETARIO_UID + " TEXT");
         }
     }
 }

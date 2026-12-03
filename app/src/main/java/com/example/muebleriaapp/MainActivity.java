@@ -85,8 +85,6 @@ public class MainActivity extends AppCompatActivity {
                 findViewById(R.id.estadoVacio);
 
         // Cargar los artículos guardados.
-        DatosApp.cargarArticulos(this);
-        migrarArticulosAntiguos();
         cargarArticulosDesdeSQLite();
 
         // Configurar el RecyclerView.

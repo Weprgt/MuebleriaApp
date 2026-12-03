@@ -11,6 +11,8 @@ import com.google.android.material.textfield.TextInputEditText;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import com.google.firebase.auth.FirebaseAuth;
+
 public class LoginActivity extends AppCompatActivity {
 
     private TextInputEditText edtUsuario;
@@ -18,10 +20,6 @@ public class LoginActivity extends AppCompatActivity {
     private MaterialButton btnIniciarSesion;
     private MaterialButton btnIrRegistro;
 
-    private ArticuloDbHelper dbHelper;
-
-    private final ExecutorService executor =
-            Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,8 +31,6 @@ public class LoginActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_login);
-
-        dbHelper = new ArticuloDbHelper(this);
 
         edtUsuario =
                 findViewById(R.id.edtUsuario);
@@ -63,67 +59,34 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void iniciarSesion() {
-        String usuario =
-                obtenerTexto(edtUsuario).trim();
+        String correo = obtenerTexto(edtUsuario).trim();
+        String contrasena = obtenerTexto(edtContrasena);
 
-        String contrasena =
-                obtenerTexto(edtContrasena);
-
-        if (usuario.isEmpty()) {
-            edtUsuario.setError("Ingresa tu usuario");
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(correo).matches()) {
+            edtUsuario.setError("Ingresa un correo electrónico válido");
             edtUsuario.requestFocus();
             return;
         }
 
         if (contrasena.isEmpty()) {
-            edtContrasena.setError(
-                    "Ingresa tu contraseña"
-            );
+            edtContrasena.setError("Ingresa tu contraseña");
             edtContrasena.requestFocus();
             return;
         }
 
         btnIniciarSesion.setEnabled(false);
 
-        executor.execute(() -> {
-            boolean credencialesValidas;
+        FirebaseAuth.getInstance()
+                .signInWithEmailAndPassword(correo, contrasena)
+                .addOnCompleteListener(this, tarea -> {
+                    btnIniciarSesion.setEnabled(true);
 
-            try {
-                credencialesValidas =
-                        dbHelper.validarUsuario(
-                                usuario,
-                                contrasena
-                        );
-
-            } catch (Exception e) {
-                credencialesValidas = false;
-            }
-
-            boolean resultado = credencialesValidas;
-
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
-
-                btnIniciarSesion.setEnabled(true);
-
-                if (!resultado) {
-                    edtContrasena.setError(
-                            "Usuario o contraseña incorrectos"
-                    );
-                    edtContrasena.requestFocus();
-                    return;
-                }
-
-                SesionUsuario.iniciar(
-                        this,
-                        usuario
-                );
-
-                abrirInicio();
-            });
-        });
+                    if (tarea.isSuccessful()) {
+                        abrirInicio();
+                    } else {
+                        edtContrasena.setError("No se pudo iniciar sesión. Revisa tus datos y tu conexión.");
+                    }
+                });
     }
 
     private void abrirInicio() {
@@ -151,9 +114,4 @@ public class LoginActivity extends AppCompatActivity {
         return campo.getText().toString();
     }
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        executor.shutdown();
-    }
 }
